@@ -6,26 +6,26 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// 1. Connect to MongoDB
-mongoose.connect("mongodb://127.0.0.1:27017/taskmanager", {
+// MongoDB Connection
+mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/taskmanager", {
   useNewUrlParser: true,
   useUnifiedTopology: true,
 })
 .then(() => console.log("✅ MongoDB connected"))
 .catch(err => console.error("❌ MongoDB connection error:", err));
 
-// 2. Define Schema + Model
+
+// Schema + Model
 const taskSchema = new mongoose.Schema({
   title: { type: String, required: true },
   priority: { type: String, default: "Medium" },
-  completed: { type: Boolean, default: false }
+  completed: { type: Boolean, default: false },
+  dueDate: { type: Date, default: null },
 }, { timestamps: true });
 
 const Task = mongoose.model("Task", taskSchema);
 
-// 3. API Routes
-
-// Get all tasks
+// API Routes
 app.get("/api/tasks", async (req, res) => {
   try {
     const tasks = await Task.find();
@@ -35,7 +35,6 @@ app.get("/api/tasks", async (req, res) => {
   }
 });
 
-// Add new task
 app.post("/api/tasks", async (req, res) => {
   try {
     const newTask = new Task(req.body);
@@ -46,17 +45,20 @@ app.post("/api/tasks", async (req, res) => {
   }
 });
 
-// Update task (toggle completion or edit)
 app.put("/api/tasks/:id", async (req, res) => {
   try {
-    const updatedTask = await Task.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const updatedTask = await Task.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
     res.json(updatedTask);
   } catch (err) {
+    console.error("❌ Update error:", err);  // 👈 debug log
     res.status(400).json({ error: err.message });
   }
 });
 
-// Delete task
 app.delete("/api/tasks/:id", async (req, res) => {
   try {
     await Task.findByIdAndDelete(req.params.id);
@@ -66,6 +68,6 @@ app.delete("/api/tasks/:id", async (req, res) => {
   }
 });
 
-// 4. Start Server
+// Start server
 const PORT = 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
